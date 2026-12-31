@@ -1,0 +1,20 @@
+[build-system]
+requires=["setuptools>=61"]
+build-backend="setuptools.build_meta"
+
+[project]
+name="ai-document-intelligence"
+version="1.0.0"
+description="Document intelligence platform: TF-IDF classification, entity and field extraction, extractive summarisation, ranked search"
+readme="README.md"
+requires-python=">=3.10"
+license={text="MIT"}
+authors=[{name="Arun Patil"}]
+keywords=["document-intelligence","classification","entity-extraction","tf-idf","summarisation"]
+dependencies=[]
+
+[project.scripts]
+doc-intel="doc_intel.cli:main"
+
+[tool.setuptools.packages.find]
+include=["doc_intel*"]
