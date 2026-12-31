@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Document Intelligence</title><style>
+body{font-family:system-ui,sans-serif;margin:0;background:#0b1220;color:#e8eef7}header{padding:28px 5vw;background:linear-gradient(120deg,#7c2d12,#14532d)}
+main{padding:20px 5vw;max-width:1100px;margin:auto}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:#131e33;border:1px solid #263650;border-radius:14px;padding:16px;margin:10px 0}.big{font-size:30px;font-weight:700}
+button{background:#22c55e;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer;margin:2px}
+input,textarea{padding:9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;margin:4px}
+textarea{width:96%;height:150px}
+pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;padding:14px;border-radius:10px;max-height:420px;overflow:auto}
+.muted{color:#94a3b8}</style></head>
+<body><header><h1>AI Document Intelligence</h1><p>TF-IDF classification, entity &amp; field extraction, extractive summaries and ranked search over invoices, contracts, resumes and reports. Demo data is fictional.</p></header>
+<main><section class="cards" id="stats"></section>
+<h2>Ingest a document</h2>
+<input id="title" value="[demo] My invoice" size="34">
+<textarea id="text">TAX INVOICE
+Invoice Number: INV-DEMO-100
+Vendor: Demo Vendor
+Bill To: Example Buyer
+Total: ₹12,500.00
+Due Date: 2027-01-31</textarea>
+<button id="ingestBtn">Ingest + process</button><pre id="out">Result appears here…</pre>
+<h2>Search</h2>
+<input id="query" value="invoice total due" size="34"><button id="searchBtn">Search</button>
+<div id="results"></div>
+<h2>Documents</h2><div id="docs"></div>
+<h2>Analytics</h2><pre id="analytics"></pre></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function j(u,o){const r=await fetch(u,o);return r.json()}
+async function init(){const a=await j('/api/analytics');
+ $('stats').innerHTML=[['Documents',a.documents],['Processed',(a.processed_rate*100).toFixed(0)+'%'],
+  ['Verified',(a.verified_rate*100).toFixed(0)+'%'],['Avg confidence',a.avg_confidence],
+  ['Invoices',a.by_category.invoice]]
+  .map(([k,v])=>`<div class="card"><div class="muted">${esc(k)}</div><div class="big">${esc(v)}</div></div>`).join('');
+ $('analytics').textContent=JSON.stringify(a,null,2);
+ const docs=await j('/api/documents');
+ $('docs').innerHTML=docs.map(d=>`<div class="card"><b>${esc(d.id)}</b> · ${esc(d.title)}<br>
+  <span class="muted">status ${esc(d.status)} · category ${esc(d.category||'—')} · confidence ${esc(d.confidence??'—')}</span><br>
+  ${esc(d.summary||'')}<br>
+  <button data-doc="${esc(d.id)}" data-action="process">Process</button>
+  <button data-doc="${esc(d.id)}" data-action="verify">Verify</button></div>`).join('')
+  ||'<p class="muted">No documents yet — run with --seed-demo</p>';}
+$('ingestBtn').addEventListener('click',async()=>{
+ const r=await j('/api/documents',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({title:$('title').value,text:$('text').value,auto_process:true})});
+ $('out').textContent=JSON.stringify(r.error?r:{id:r.id,category:r.category,
+  confidence:r.confidence,fields:r.fields,entities:r.entities},null,2);init();});
+$('searchBtn').addEventListener('click',async()=>{
+ const r=await j('/api/search?q='+encodeURIComponent($('query').value));
+ $('results').innerHTML=(Array.isArray(r)?r:[]).map(x=>`<div class="card"><b>${esc(x.id)}</b> ·
+  ${esc(x.title)} <span class="muted">score ${esc(x.score)} · ${esc(x.category||'—')}</span><br>${esc(x.snippet)}</div>`).join('')
+  ||'<p class="muted">No matches</p>';});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-doc]');if(!b)return;
+ const url='/api/documents/'+encodeURIComponent(b.dataset.doc)+
+  (b.dataset.action==='process'?'/process':'/transition');
+ const r=await j(url,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(b.dataset.action==='verify'?{status:'verified',by:'demo-reviewer'}:{})});
+ $('out').textContent=JSON.stringify(r.error?r:{id:r.id,status:r.status},null,2);init();});
+init();
+</script></body></html>
